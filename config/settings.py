@@ -44,6 +44,8 @@ INSTALLED_APPS = [
 
     # Local Apps
     "apps.accounts",
+    "apps.bikes",
+    "apps.bookings",
     ]
 
 MIDDLEWARE = [
@@ -89,6 +91,7 @@ DATABASES = {
         "PORT": "3306",
     }
 }
+AUTH_USER_MODEL = "accounts.User"
 
 
 # Password validation
