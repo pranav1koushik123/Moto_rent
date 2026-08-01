@@ -26,4 +26,5 @@ urlpatterns = [
     ),
      # OTP APIs
     path("api/otp/", include("apps.otp.urls")),
+    path("api/bookings/",include("apps.bookings.urls"))
 ]
