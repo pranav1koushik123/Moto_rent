@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     # Third-party Apps
 
     "rest_framework",
+    "drf_spectacular",
 
     # Local Apps
     "apps.accounts",
@@ -49,6 +50,7 @@ INSTALLED_APPS = [
     "apps.payments",
     "apps.reviews",
     "apps.otp",
+    "apps.dashboard",
     ]
 
 MIDDLEWARE = [
@@ -153,7 +155,32 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticated",
+    ),
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Bike Rental Management System API",
+    "DESCRIPTION": "API documentation for the Bike Rental Management System.",
+    "VERSION": "1.0.0",
+
+    "SERVE_INCLUDE_SCHEMA": False,
+
+    
+
+    "COMPONENTS": {
+        "securitySchemes": {
+            "BearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+            }
+        }
+    },
+}
+
 from datetime import timedelta
 
 SIMPLE_JWT = {

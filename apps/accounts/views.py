@@ -2,7 +2,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.core.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated,AllowAny
 from .serializers import RegisterSerializer, LoginSerializer
 from .services import login_user
 
@@ -10,7 +10,7 @@ class RegisterAPIView(APIView):
     """
     Register a new user.
     """
-
+    permission_classes = [AllowAny]
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
 
@@ -33,7 +33,7 @@ class LoginAPIView(APIView):
     """
     API for user login.
     """
-
+    permission_classes = [AllowAny]
     def post(self, request):
 
         serializer = LoginSerializer(data=request.data)

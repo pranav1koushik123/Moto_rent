@@ -5,6 +5,9 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from .models import Booking
+from django.utils import timezone
+from decimal import Decimal
+from apps.bikes.models import Bike
 
 
 class BookingService:
@@ -14,6 +17,15 @@ class BookingService:
         """
         Create a booking after applying all business rules.
         """
+        active_booking_exists = Booking.objects.filter(
+            user=user,
+             booking_status=Booking.BookingStatus.ACTIVE
+            ).exists()
+
+        if active_booking_exists:
+            raise ValidationError(
+                    "You already have an active booking."
+            )
 
         bike = validated_data["bike"]
         rented_at = validated_data["rented_at"]
@@ -113,3 +125,53 @@ class BookingService:
         """
 
         return price_per_hour * billable_hours
+
+    @staticmethod
+    def complete_booking(booking):
+
+        """complete an active booking"""
+
+        if booking.booking_status != Booking.BookingStatus.ACTIVE:
+            raise ValidationError(
+                {
+                    "booking":"This booking has already been completed or cancelled.."
+
+                }
+            )
+        
+        actual_return = timezone.now()
+        late_duration =  actual_return - booking.expected_return  # late duration contains time delta object..
+        grace_period = timedelta(minutes=15)
+        fine_amount = 0 
+        if late_duration > grace_period:
+            chargeable_late_duration = late_duration - grace_period
+
+            late_hours = ceil(
+                chargeable_late_duration.total_seconds()/3600
+            )
+            
+            fine_per_hour = booking.bike.rent_per_hour * Decimal("0.30")
+            fine_amount = fine_per_hour * late_hours
+
+        with transaction.atomic():
+
+            booking.actual_return = actual_return
+            booking.fine_amount = fine_amount
+            booking.booking_status = Booking.BookingStatus.COMPLETED
+
+            booking.save()
+
+            booking.bike.status = Bike.BikeStatus.AVAILABLE
+
+            booking.bike.save(
+                update_fields=["status"]
+            )
+
+        return booking
+
+
+
+
+
+
+
