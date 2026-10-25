@@ -3,7 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.decorators import action
-
+from .permissions import BookingPermission
 from .models import Booking
 from .serializers import BookingSerializer
 from .services import BookingService
@@ -39,7 +39,7 @@ from drf_spectacular.utils import extend_schema_view, extend_schema
 class BookingViewSet(ModelViewSet):
 
     serializer_class = BookingSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated,BookingPermission]
 
     def get_queryset(self):
         return Booking.objects.filter(

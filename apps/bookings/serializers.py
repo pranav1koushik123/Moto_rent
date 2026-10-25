@@ -30,7 +30,7 @@ class BookingSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
-        def validate(self, attrs):
+    def validate(self, attrs):
 
             rented_at = attrs.get("rented_at")
             expected_return = attrs.get("expected_return")

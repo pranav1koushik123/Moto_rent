@@ -8,6 +8,10 @@ from .serializers import BikeSerializer
 from apps.reviews.models import Review
 from apps.reviews.serializers import BikeReviewSerializer
 from drf_spectacular.utils import extend_schema_view, extend_schema
+from rest_framework.permissions import IsAuthenticated
+from .permissions import IsAdminOrReadOnly
+
+
 @extend_schema_view(
     list=extend_schema(
         summary="List all bikes",
@@ -39,6 +43,8 @@ from drf_spectacular.utils import extend_schema_view, extend_schema
 class BikeViewSet(viewsets.ModelViewSet):
     queryset = Bike.objects.all()
     serializer_class = BikeSerializer
+    permission_classes = [IsAuthenticated, IsAdminOrReadOnly]
+    
 
     @action(
         detail=True,

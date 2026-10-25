@@ -3,9 +3,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from .services import DashboardService
 from drf_spectacular.utils import extend_schema
+from rest_framework.permissions import IsAdminUser
 
 class DashboardView(APIView):
-    permission_classes=[IsAuthenticated]
+    permission_classes=[IsAdminUser]
     @extend_schema(
     summary="Get admin dashboard",
     description="Returns overall dashboard information for the rental system."

@@ -6,8 +6,11 @@ from rest_framework.views import APIView
 
 from .serializers import VerifyOTPSerializer,ResendOTPSerializer
 from .services import verify_otp,resend_otp
+from rest_framework.permissions import AllowAny
+
 
 class VerifyOTPAPIView(APIView):
+    permission_classes = [AllowAny]
 
     def post(self, request):
         serializer = VerifyOTPSerializer(data=request.data)

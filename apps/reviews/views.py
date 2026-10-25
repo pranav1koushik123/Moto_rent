@@ -9,11 +9,22 @@ from .serializers import (
     ReviewCreateSerializer,
     ReviewDetailSerializer,
 )
+from rest_framework.mixins import (
+    ListModelMixin,
+    RetrieveModelMixin,
+    CreateModelMixin,
+)
+from rest_framework.viewsets import GenericViewSet
 from .services import ReviewService
 
 
 
-class ReviewViewSet(ModelViewSet):
+class ReviewViewSet(
+    ListModelMixin,
+    RetrieveModelMixin,
+    CreateModelMixin,
+    GenericViewSet
+):
 
     
     serializer_class = ReviewCreateSerializer
