@@ -1,60 +1,50 @@
+
 import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
+from django.core.exceptions import ValidationError
+
 from apps.accounts.models import User
-
-
 from .models import OTP
 
 
 def generate_otp():
-    """
-    Generate a secure 6-digit OTP.
-    """
+    """Generate a secure 6-digit OTP."""
     return str(secrets.randbelow(900000) + 100000)
 
 
 def get_otp_expiry():
-    """
-    Return the OTP expiry time (5 minutes from now).
-    """
+    """OTP expires after 5 minutes."""
     return timezone.now() + timedelta(minutes=5)
 
 
-def create_otp(user):
-    """
-    Invalidate previous unused OTPs and create a new OTP.
-    """
+def create_otp(user, purpose=OTP.Purpose.REGISTRATION):
+    """Invalidate previous unused OTPs of the same purpose."""
 
-    # Mark previous OTPs as used
     OTP.objects.filter(
         user=user,
+        purpose=purpose,
         is_used=False
     ).update(is_used=True)
 
-    # Create a new OTP
-    otp = OTP.objects.create(
+    return OTP.objects.create(
         user=user,
         otp_code=generate_otp(),
+        purpose=purpose,
         expires_at=get_otp_expiry()
     )
 
-    return otp
-
 
 def send_test_email():
-    """
-    Send a test email to verify SMTP configuration.
-    """
+    """Test SMTP configuration."""
 
     send_mail(
         subject="Bike Rental System - Email Test",
-        message="Congratulations! Your Django email configuration is working successfully.",
+        message="Your Django email configuration is working.",
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[settings.EMAIL_HOST_USER],
         fail_silently=False,
@@ -62,9 +52,7 @@ def send_test_email():
 
 
 def send_otp_email(user, otp):
-    """
-    Send the OTP to the user's email.
-    """
+    """Send registration verification OTP."""
 
     subject = "Bike Rental System - Email Verification"
 
@@ -72,9 +60,30 @@ def send_otp_email(user, otp):
         f"Hello {user.username},\n\n"
         f"Your OTP for email verification is: {otp.otp_code}\n\n"
         f"This OTP is valid for 5 minutes.\n\n"
-        f"If you did not request this OTP, please ignore this email.\n\n"
-        f"Thank you,\n"
+        f"If you did not request this OTP, ignore this email.\n\n"
         f"Bike Rental Team"
+    )
+
+    send_mail(
+        subject=subject,
+        message=message,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )
+
+
+def send_password_reset_email(user, otp):
+    """Send password reset OTP."""
+
+    subject = "RideOn - Password Reset OTP"
+
+    message = (
+        f"Hello {user.username},\n\n"
+        f"Your password reset OTP is: {otp.otp_code}\n\n"
+        f"This OTP is valid for 5 minutes.\n\n"
+        f"If you did not request a password reset, ignore this email.\n\n"
+        f"RideOn Bike Rental Team"
     )
 
     send_mail(
@@ -88,47 +97,31 @@ def send_otp_email(user, otp):
 
 def verify_otp(email, otp_code):
     """
-    Verify the user's OTP and activate the account.
-
-    Steps:
-    1. Find the user.
-    2. Find the latest unused OTP.
-    3. Check if the OTP has expired.
-    4. Compare the OTP.
-    5. Mark the OTP as used.
-    6. Mark the user as verified.
+    Verify registration OTP and activate the account.
     """
 
-    # Find the user
     try:
         user = User.objects.get(email=email)
     except User.DoesNotExist:
         raise ValidationError("User not found.")
 
-    # Find the latest unused OTP
     try:
-        otp = (
-            OTP.objects
-            .filter(
-                user=user,
-                is_used=False
-            )
-            .latest("created_at")
-        )
-    except OTP.DoesNotExist:
-        raise ValidationError("No active OTP found.")
+        otp = OTP.objects.filter(
+            user=user,
+            purpose=OTP.Purpose.REGISTRATION,
+            is_used=False
+        ).latest("created_at")
 
-    # Check OTP expiry
+    except OTP.DoesNotExist:
+        raise ValidationError("No active registration OTP found.")
+
     if otp.expires_at < timezone.now():
         raise ValidationError("OTP has expired.")
 
-    # Verify OTP
     if otp.otp_code != otp_code:
         raise ValidationError("Invalid OTP.")
 
-    # Update database atomically
     with transaction.atomic():
-
         otp.is_used = True
         otp.save(update_fields=["is_used"])
 
@@ -136,26 +129,25 @@ def verify_otp(email, otp_code):
         user.save(update_fields=["is_verified"])
 
     return user
-def resend_otp(email):
-    """
-    Generate and send a new OTP to an unverified user.
-    """
 
-    # Find the user
+
+def resend_otp(email):
+    """Resend registration OTP."""
+
     try:
         user = User.objects.get(email=email)
 
     except User.DoesNotExist:
         raise ValidationError("User not found.")
 
-    # Check if already verified
     if user.is_verified:
         raise ValidationError("User is already verified.")
 
-    # Generate a new OTP
-    otp = create_otp(user)
+    otp = create_otp(
+        user,
+        purpose=OTP.Purpose.REGISTRATION
+    )
 
-    # Send email
     send_otp_email(user, otp)
 
     return user

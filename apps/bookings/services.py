@@ -34,32 +34,27 @@ class BookingService:
         rented_at = validated_data["rented_at"]
         expected_return = validated_data["expected_return"]
 
-        # Check whether the bike is available.
         if bike.status != Bike.BikeStatus.AVAILABLE:
             raise ValidationError({
                 "bike": "This bike is currently not available for booking."
             })
 
-        # Check booking overlap.
         BookingService.check_booking_overlap(
             bike,
             rented_at,
             expected_return
         )
 
-        # Calculate billable hours.
         billable_hours = BookingService.calculate_billable_hours(
             rented_at,
             expected_return
         )
 
-        # Calculate rental charge.
         total_amount = BookingService.calculate_total_amount(
             bike.rent_per_hour,
             billable_hours
         )
 
-        # Save booking and update bike status.
         with transaction.atomic():
             booking = Booking.objects.create(
                 user=user,
@@ -103,7 +98,6 @@ class BookingService:
 
         duration = expected_return - rented_at
 
-        # Minimum booking duration is 30 minutes.
         if duration < timedelta(minutes=30):
             raise ValidationError({
                 "expected_return": (
@@ -113,7 +107,6 @@ class BookingService:
 
         total_hours = duration.total_seconds() / 3600
 
-        # Round up partial hours.
         return ceil(total_hours)
 
     @staticmethod
@@ -143,10 +136,8 @@ class BookingService:
         late_duration = actual_return - booking.expected_return
         grace_period = timedelta(minutes=15)
 
-        # Initialize the fine before the conditional.
         fine_amount = Decimal("0.00")
 
-        # Calculate the fine if the customer returns the bike late.
         if late_duration > grace_period:
             chargeable_late_duration = late_duration - grace_period
 
@@ -160,10 +151,8 @@ class BookingService:
 
             fine_amount = fine_per_hour * late_hours
 
-        # Calculate the final amount AFTER calculating the fine.
         final_amount = booking.total_amount + fine_amount
 
-        # Save completion details and make the bike available.
         with transaction.atomic():
             booking.actual_return = actual_return
             booking.fine_amount = fine_amount
@@ -183,3 +172,53 @@ class BookingService:
             booking.bike.save(update_fields=["status"])
 
         return booking
+
+    @staticmethod
+    def cancel_booking(booking):
+        """
+        Cancel an active booking and update the bike status.
+        """
+
+        with transaction.atomic():
+
+            # Lock the booking row to prevent simultaneous updates.
+            locked_booking = Booking.objects.select_for_update().get(
+                pk=booking.pk
+            )
+
+            if (
+                locked_booking.booking_status
+                != Booking.BookingStatus.ACTIVE
+            ):
+                raise ValidationError({
+                    "booking": (
+                        "Only active bookings can be cancelled."
+                    )
+                })
+
+            # Lock the associated bike row.
+            bike = Bike.objects.select_for_update().get(
+                pk=locked_booking.bike_id
+            )
+
+            locked_booking.booking_status = (
+                Booking.BookingStatus.CANCELLED
+            )
+
+            locked_booking.save(
+                update_fields=["booking_status"]
+            )
+
+            # Keep the bike BOOKED if another active booking exists.
+            another_active_booking = Booking.objects.filter(
+                bike=bike,
+                booking_status=Booking.BookingStatus.ACTIVE
+            ).exclude(
+                pk=locked_booking.pk
+            ).exists()
+
+            if not another_active_booking:
+                bike.status = Bike.BikeStatus.AVAILABLE
+                bike.save(update_fields=["status"])
+
+        return locked_booking

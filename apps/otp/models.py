@@ -1,8 +1,14 @@
+
 from django.conf import settings
 from django.db import models
 
 
 class OTP(models.Model):
+
+    class Purpose(models.TextChoices):
+        REGISTRATION = "REGISTRATION", "Registration"
+        PASSWORD_RESET = "PASSWORD_RESET", "Password Reset"
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -11,6 +17,12 @@ class OTP(models.Model):
 
     otp_code = models.CharField(
         max_length=6
+    )
+
+    purpose = models.CharField(
+        max_length=20,
+        choices=Purpose.choices,
+        default=Purpose.REGISTRATION
     )
 
     created_at = models.DateTimeField(
@@ -28,4 +40,4 @@ class OTP(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.user.username} - {self.otp_code}"
+        return f"{self.user.username} - {self.purpose}"
